@@ -13,6 +13,8 @@ let connectedUsername = null;
 let workouts = sampleWorkouts;
 let livePayload = null;
 let csrfToken = null;
+let selectedSessionIndex = null;
+let lastResult = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -54,83 +56,140 @@ const stateLabels = {
   "fatigue-plateau": "Fatigue plateau",
 };
 
+const plateSpec = [
+  [25, "#c8102e", 76, 218], [20, "#174ea6", 70, 218], [15, "#f2c200", 62, 198],
+  [10, "#007a4d", 54, 176], [5, "#f4f6f7", 42, 138], [2.5, "#657482", 34, 108], [1.25, "#9aa7b1", 28, 84],
+];
+function plateLoad(weight) {
+  let side = Math.max(0, (Number(weight) - 20) / 2);
+  const plates = [];
+  for (const [denom, color, width, height] of plateSpec) {
+    while (side + 0.001 >= denom) { plates.push({ denom, color, width, height }); side -= denom; }
+  }
+  return plates;
+}
+function renderSleeve(container, weight, compact = false) {
+  container.replaceChildren();
+  if (!weight) { container.append(element("p", "Bar unloaded", "sleeve-empty")); return []; }
+  const plates = plateLoad(weight);
+  container.append(element("span", undefined, "sleeve-bar"));
+  for (const plate of plates) {
+    const node = element("span", String(plate.denom), "sleeve-plate");
+    node.style.background = plate.color;
+    node.style.color = plate.denom === 15 || plate.denom === 5 ? "#111820" : "#fff";
+    node.style.width = `${compact ? Math.max(20, plate.width * .72) : plate.width}px`;
+    node.style.height = `${compact ? Math.max(44, plate.height * .34) : plate.height}px`;
+    container.append(node);
+  }
+  container.append(element("span", undefined, "sleeve-collar"));
+  return plates;
+}
+const numberWords = ["Zero","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve"];
 function renderResult(result, message = null) {
+  lastResult = result;
   const analysis = result?.analysis ?? result;
   const status = result?.status ?? analysis?.status ?? "insufficient";
-  document.querySelector("#analysisState").textContent =
-    `${mode === "live" ? "Live" : "Demo"} · ${stateLabels[status] ?? status}`;
-  const comparable = analysis?.sessions?.length ?? 0;
-  const workoutText = mode === "live" && Number.isFinite(result?.workoutCount)
-    ? `${result.workoutCount} recent workout${result.workoutCount === 1 ? "" : "s"} read. `
-    : "";
+  const sessions = analysis?.sessions ?? [];
+  if (selectedSessionIndex === null || selectedSessionIndex >= sessions.length) selectedSessionIndex = Math.max(0, sessions.length - 1);
+  const selected = sessions[selectedSessionIndex];
+  const latest = sessions.at(-1);
+  document.querySelector("#analysisState").textContent = `${mode === "live" ? "Live case" : "Fictional case"}: ${stateLabels[status] ?? status}`;
+  document.querySelector("#caseStamp").textContent = stateLabels[status] ?? status;
+  if (latest) {
+    document.querySelector("#caseLoad").textContent = `${latest.topWeight} kg × ${latest.topReps}.`;
+    document.querySelector("#caseReps").textContent = analysis.exerciseName;
+    const recent = sessions.slice(-4);
+    const weeks = Math.max(1, Math.round((new Date(latest.date) - new Date(recent[0].date)) / 604800000));
+    document.querySelector("#caseWeeks").textContent = status === "progressing" ? "Still moving." : `${numberWords[weeks] ?? weeks} weeks. No movement.`;
+    document.querySelector("#plateWeight").textContent = String(latest.topWeight);
+  } else {
+    document.querySelector("#caseLoad").textContent = "No lift.";
+    document.querySelector("#caseReps").textContent = "Empty table.";
+    document.querySelector("#caseWeeks").textContent = "Evidence first.";
+    document.querySelector("#plateWeight").textContent = "0";
+  }
+  const comparable = sessions.length;
+  const workoutText = mode === "live" && Number.isFinite(result?.workoutCount) ? `${result.workoutCount} recent workout${result.workoutCount === 1 ? "" : "s"} read. ` : "";
   const truncatedText = result?.truncated ? " Older workouts beyond the safety cap were not read." : "";
-  document.querySelector("#dataBasis").textContent =
-    `${workoutText}${comparable} comparable session${comparable === 1 ? "" : "s"} for this exercise.${truncatedText}`;
-  const latestForMetrics = analysis?.sessions?.at(-1);
+  document.querySelector("#dataBasis").textContent = `${workoutText}${comparable} comparable session${comparable === 1 ? "" : "s"} for ${analysis?.exerciseName ?? "this lift"}.${truncatedText}`;
   document.querySelector("#metricSessions").textContent = String(comparable);
-  document.querySelector("#metricTopSet").textContent = latestForMetrics ? `${latestForMetrics.topWeight} kg × ${latestForMetrics.topReps}` : "—";
-  document.querySelector("#metricE1rm").textContent = latestForMetrics ? `${latestForMetrics.estimatedOneRepMax} kg` : "—";
-  document.querySelector("#metricFalloff").textContent = latestForMetrics ? `${latestForMetrics.falloff}%` : "—";
-  document.querySelector("#confidenceBasis").textContent = comparable >= 6
-    ? "Based on at least six comparable sessions."
-    : comparable >= 3
-      ? "Based on three to five comparable sessions."
-      : "Too little comparable data for a firm diagnosis.";
+  document.querySelector("#metricTopSet").textContent = selected ? `${selected.topWeight} kg × ${selected.topReps}` : "—";
+  document.querySelector("#metricE1rm").textContent = latest ? `${latest.estimatedOneRepMax} kg` : "—";
+  document.querySelector("#metricFalloff").textContent = latest ? `${latest.falloff}%` : "—";
+  document.querySelector("#confidenceBasis").textContent = comparable >= 6 ? "Six or more comparable sessions support this reading." : comparable >= 3 ? "Three to five comparable sessions support this reading." : "Too little comparable data for a firm diagnosis.";
   document.querySelector("#verdict").textContent = analysis?.verdict ?? "No diagnosis yet";
-  document.querySelector("#decision").textContent = analysis?.decision ?? message ?? "Connect Hevy or use demo data.";
+  document.querySelector("#decision").textContent = analysis?.decision ?? message ?? "Connect Hevy or inspect the fictional case.";
   document.querySelector("#confidence").textContent = analysis?.confidence ?? "Low";
-
   const evidence = document.querySelector("#evidence");
   const items = analysis?.evidence ?? [message ?? "No comparable evidence is available."];
   evidence.replaceChildren(...items.map((item) => element("li", item)));
 
-  const sessions = (analysis?.sessions ?? []).slice(-6);
-  const max = Math.max(...sessions.map((session) => session.estimatedOneRepMax), 1);
-  const chart = document.querySelector("#chart");
+  const cards = document.querySelector("#attemptCards");
   if (!sessions.length) {
-    chart.replaceChildren(element("p", "No comparable sessions yet."));
+    cards.replaceChildren(element("p", "No attempt cards yet. Log comparable weighted sessions in Hevy, then reopen the file.", "empty-incision"));
   } else {
-    chart.replaceChildren(...sessions.map((session) => {
-      const wrap = element("div", undefined, "bar-wrap");
-      const bar = element("div", undefined, "bar");
-      bar.style.height = `${Math.max(12, (session.estimatedOneRepMax / max) * 120)}px`;
-      wrap.append(
-        element("strong", String(session.estimatedOneRepMax)),
-        bar,
-        element("span", session.date.slice(5)),
-      );
-      wrap.title = `${session.date}: estimated 1RM ${session.estimatedOneRepMax} kg`;
-      return wrap;
+    cards.replaceChildren(...sessions.map((session, index) => {
+      const card = element("button", undefined, "attempt-card");
+      card.type = "button";
+      card.setAttribute("aria-pressed", String(index === selectedSessionIndex));
+      card.setAttribute("aria-label", `Inspect session ${session.date}, top set ${session.topWeight} kilograms for ${session.topReps} reps`);
+      const dot = element("i"); dot.style.background = index === sessions.length - 1 ? "#c8102e" : "#174ea6";
+      card.append(element("small", session.date), element("strong", `${session.topWeight} × ${session.topReps}`), element("span", `e1RM ${session.estimatedOneRepMax} kg`), dot);
+      card.addEventListener("click", () => { selectedSessionIndex = index; renderResult(lastResult, message); });
+      return card;
+    }));
+  }
+  const scrub = document.querySelector("#sessionScrub");
+  scrub.max = String(Math.max(0, sessions.length - 1));
+  scrub.value = String(selectedSessionIndex);
+  scrub.disabled = sessions.length < 2;
+  document.querySelector("#scrubLabel").textContent = selected ? `${selected.date} · session ${selectedSessionIndex + 1} of ${sessions.length}` : "No sessions";
+
+  const sleeve = document.querySelector("#sleeve");
+  const plates = renderSleeve(sleeve, selected?.topWeight);
+  sleeve.setAttribute("aria-label", selected ? `20 kilogram bar plus ${plates.map((p) => p.denom).join(", ")} kilogram plates on each side` : "Unloaded bar, no comparable session selected");
+  document.querySelector("#specimenMeta").textContent = selected ? `${selected.date} · ${selected.exerciseName}` : "No comparable session selected.";
+  document.querySelector("#plateRecipe").textContent = selected ? `20 kg bar + ${plates.length ? plates.map((p) => p.denom).join(" + ") : "no plates"} kg each side = ${selected.topWeight} kg` : "The bar stays unloaded until evidence arrives.";
+  document.querySelector("#specimenVolume").textContent = selected ? `${selected.volume.toLocaleString("en-US")} kg` : "—";
+  document.querySelector("#specimenDelta").textContent = selected && latest ? `${selected.estimatedOneRepMax - latest.estimatedOneRepMax >= 0 ? "+" : ""}${Math.round((selected.estimatedOneRepMax - latest.estimatedOneRepMax) * 10) / 10} kg e1RM` : "—";
+
+  const incisions = document.querySelector("#setIncisions");
+  if (!selected) {
+    incisions.replaceChildren(element("p", "Three comparable sessions are the minimum before Plateau Autopsy separates a plateau from one hard day.", "empty-incision"));
+  } else {
+    const maxReps = Math.max(...selected.sets.map((set) => set.reps), 1);
+    incisions.replaceChildren(...selected.sets.map((set, index) => {
+      const row = element("div", undefined, "incision");
+      const track = element("div", undefined, "incision-track");
+      const fill = element("div", undefined, "incision-fill");
+      fill.style.width = `${Math.max(12, (set.reps / maxReps) * 100)}%`;
+      track.append(fill);
+      const estimate = Math.round(set.weight_kg * (1 + set.reps / 30) * 10) / 10;
+      row.append(element("b", `${set.weight_kg}×${set.reps}`), track, element("span", `${estimate} kg`));
+      row.title = `Set ${index + 1}: ${set.weight_kg} kg for ${set.reps} reps`;
+      return row;
     }));
   }
 
-  document.querySelector("#sessions").replaceChildren(...sessions.map((session) => {
-    const row = element("div", undefined, "session");
-    row.append(
-      element("span", session.date),
-      element("span", `${session.topWeight} kg x ${session.topReps}`),
-      element("span", `${session.falloff}%`),
-    );
-    return row;
-  }));
-
-  const latest = analysis?.sessions?.at(-1);
   const addedWeight = Number(document.querySelector("#weight").value);
   const addedReps = Number(document.querySelector("#reps").value);
   document.querySelector("#weightOut").textContent = `${addedWeight} kg`;
   document.querySelector("#repsOut").textContent = `${addedReps} rep${Math.abs(addedReps) === 1 ? "" : "s"}`;
   if (latest) {
     const next = simulateNextSet(latest, addedWeight, addedReps);
-    document.querySelector("#simulation").textContent =
-      `${next.weight} kg x ${next.reps} estimates ${next.estimatedOneRepMax} kg, ${next.delta >= 0 ? "+" : ""}${next.delta} kg versus the latest top set.`;
+    document.querySelector("#probeAttempt").textContent = `${next.weight} × ${next.reps}`;
+    renderSleeve(document.querySelector("#probePlates"), next.weight, true);
+    document.querySelector("#simulation").textContent = `${next.weight} kg for ${next.reps} reps estimates ${next.estimatedOneRepMax} kg, ${next.delta >= 0 ? "+" : ""}${next.delta} kg against the latest top set. That is the smallest result worth calling progress.`;
   } else {
-    document.querySelector("#simulation").textContent = "A comparable top set is needed before running a probe.";
+    document.querySelector("#probeAttempt").textContent = "— × —";
+    renderSleeve(document.querySelector("#probePlates"), 0, true);
+    document.querySelector("#simulation").textContent = "A comparable top set is needed before writing the next attempt.";
   }
 }
 
 function renderDemo() {
   mode = "demo";
-  modeBadge.textContent = connected ? "Viewing fictional demo" : "Demo data";
+  modeBadge.textContent = connected ? "Viewing fictional case" : "Fictional demo";
   liveModeButton.hidden = !connected;
   livePayload = null;
   const items = demoExercises();
@@ -151,7 +210,7 @@ async function loadLiveAnalysis(exerciseId = "") {
   }
   livePayload = payload;
   mode = "live";
-  modeBadge.textContent = "Live Hevy data";
+  modeBadge.textContent = "Live Hevy case";
   liveModeButton.hidden = true;
   setExerciseOptions(payload.exercises, payload.selectedExerciseId);
   renderResult(payload, payload.message);
@@ -209,7 +268,7 @@ async function initializeConnection() {
   }
 }
 
-exerciseSelect.addEventListener("change", async () => {
+exerciseSelect.addEventListener("change", async () => { selectedSessionIndex = null;
   if (mode === "live") {
     try {
       await loadLiveAnalysis(exerciseSelect.value);
@@ -239,14 +298,14 @@ document.querySelector("#reps").addEventListener("input", () => {
   if (mode === "live" && livePayload) renderResult(livePayload, livePayload.message);
   else renderDemo();
 });
-document.querySelector("#emptyDemo").addEventListener("click", () => {
+document.querySelector("#emptyDemo").addEventListener("click", () => { selectedSessionIndex = null; document.querySelector("#emptyDemo").setAttribute("aria-pressed","true"); document.querySelector("#resetDemo").setAttribute("aria-pressed","false");
   workouts = [];
   renderDemo();
   connectionStatus.textContent = connected
     ? `Viewing the fictional empty state. ${connectedUsername} remains connected.`
     : "Empty demo state. No diagnosis is invented from missing data.";
 });
-document.querySelector("#resetDemo").addEventListener("click", () => {
+document.querySelector("#resetDemo").addEventListener("click", () => { selectedSessionIndex = null; document.querySelector("#resetDemo").setAttribute("aria-pressed","true"); document.querySelector("#emptyDemo").setAttribute("aria-pressed","false");
   workouts = sampleWorkouts;
   renderDemo();
   connectionStatus.textContent = connected
@@ -292,3 +351,5 @@ disconnectButton.addEventListener("click", async () => {
 });
 
 initializeConnection();
+
+document.querySelector("#sessionScrub").addEventListener("input", (event) => { selectedSessionIndex = Number(event.target.value); if (lastResult) renderResult(lastResult); });

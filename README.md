@@ -8,7 +8,7 @@ When a lift stops moving, Plateau Autopsy separates three possible constraints:
 2. Volume rises while peak strength does not.
 3. Fatigue inside the session is getting worse.
 
-The first screen gives one diagnosis, the evidence behind it, a confidence level, and a concrete next-session decision. It is deliberately not a generic totals dashboard.
+The interface is the Dead Lift File: a competition platform crossed with a forensic case file. The first screen states the stalled load, verdict, confidence, and next decision beside a calibrated plate. Judges scrub comparable sessions on the dissection bench, watch the loaded sleeve and set incisions change, read examiner findings, then write the next attempt card. Plate colors encode real denominations, not decoration.
 
 ## Status
 
