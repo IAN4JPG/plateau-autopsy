@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Plateau Autopsy</title>
+  <meta name="description" content="An independent read-only training insight demo that separates strength, volume, and within-session fatigue plateaus.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">Best Insight prototype · read-only Hevy data</p>
+      <h1>Plateau Autopsy</h1>
+      <p class="lede">Your top set stopped moving. Was it strength, volume, or fatigue inside the session? One answer, with the evidence and the next decision.</p>
+      <div class="toolbar">
+        <label>Exercise
+          <select id="exercise"></select>
+        </label>
+        <button id="emptyDemo" type="button">See empty-data state</button>
+        <button id="resetDemo" type="button">Restore demo data</button>
+      </div>
+    </header>
+
+    <section class="verdict card" aria-live="polite">
+      <div>
+        <p class="label">Verdict</p>
+        <h2 id="verdict"></h2>
+        <p id="decision"></p>
+      </div>
+      <div class="confidence">
+        <span>Confidence</span>
+        <strong id="confidence"></strong>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <p class="label">Evidence, not vibes</p>
+        <ul id="evidence"></ul>
+        <p class="fineprint">Estimated 1RM uses Epley. It is a comparison signal, not a promise that you can lift that weight.</p>
+      </article>
+      <article class="card">
+        <p class="label">Last comparable sessions</p>
+        <div id="chart" class="chart" role="img" aria-label="Estimated one rep max by session"></div>
+        <div id="sessions" class="sessions"></div>
+      </article>
+    </section>
+
+    <section class="card simulator">
+      <div>
+        <p class="label">Next-session probe</p>
+        <h2>What would actually prove progress?</h2>
+        <p id="simulation"></p>
+      </div>
+      <label>Added load <output id="weightOut">0 kg</output>
+        <input id="weight" type="range" min="0" max="5" step="2.5" value="0">
+      </label>
+      <label>Added reps <output id="repsOut">1 rep</output>
+        <input id="reps" type="range" min="-2" max="3" step="1" value="1">
+      </label>
+    </section>
+
+    <footer>
+      Independent companion concept for Hevy Labs. Not affiliated with or endorsed by Hevy. This public demo uses fictional data only and stores no account, token, or secret. <a href="privacy.html">Privacy policy</a>
+    </footer>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
