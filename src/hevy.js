@@ -40,10 +40,15 @@ export function createHevyClient({ fetchImpl = fetch } = {}) {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
         body,
-        redirect: "error",
+        // Workers rejects redirect:"error" unless a compatibility flag is enabled.
+        // Manual mode lets us reject redirects without following them.
+        redirect: "manual",
       });
     } catch {
       throw new HevyError("Hevy token service could not be reached");
+    }
+    if (response.status >= 300 && response.status < 400) {
+      throw new HevyError("Hevy token service returned an unexpected redirect");
     }
     if (response.status === 429) {
       throw new HevyError("Hevy rate limit reached", {
@@ -86,10 +91,13 @@ export function createHevyClient({ fetchImpl = fetch } = {}) {
         try {
           response = await fetchImpl(url, {
             headers: { authorization: `Bearer ${accessToken}`, accept: "application/json" },
-            redirect: "error",
+            redirect: "manual",
           });
         } catch {
           throw new HevyError("Hevy workout service could not be reached");
+        }
+        if (response.status >= 300 && response.status < 400) {
+          throw new HevyError("Hevy workout service returned an unexpected redirect");
         }
         if (response.status === 429) {
           throw new HevyError("Hevy rate limit reached", {

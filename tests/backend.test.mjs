@@ -57,6 +57,54 @@ test("Hevy client paginates workouts and surfaces 429 without retrying", async (
   assert.equal(limitedCalls, 1);
 });
 
+test("Hevy token exchange uses the official endpoint and Workers-safe redirect mode", async () => {
+  let request;
+  const client = createHevyClient({
+    fetchImpl: async (url, options) => {
+      request = { url, options };
+      return Response.json({
+        access_token: "access",
+        refresh_token: "refresh",
+        expires_in: 3600,
+        user_id: "user-1",
+      });
+    },
+  });
+  await client.exchangeCode(
+    { clientId: "client-id", clientSecret: "client-secret", redirectUri: "https://plateau.example/auth/callback" },
+    "auth-code",
+  );
+  assert.equal(request.url, "https://hevy.com/api/token");
+  assert.equal(request.options.method, "POST");
+  assert.equal(request.options.redirect, "manual");
+  assert.equal(request.options.headers["content-type"], "application/x-www-form-urlencoded");
+  const body = new URLSearchParams(request.options.body);
+  assert.equal(body.get("grant_type"), "authorization_code");
+  assert.equal(body.get("code"), "auth-code");
+  assert.equal(body.get("client_id"), "client-id");
+  assert.equal(body.get("client_secret"), "client-secret");
+  assert.equal(body.has("redirect_uri"), false);
+
+  const invalidClient = createHevyClient({
+    fetchImpl: async () => Response.json(
+      { error: "invalid_client", error_description: "Invalid client credentials" },
+      { status: 401 },
+    ),
+  });
+  await assert.rejects(
+    () => invalidClient.exchangeCode({ clientId: "bad", clientSecret: "bad" }, "bad"),
+    (error) => error instanceof HevyError && error.status === 401 && error.code === "hevy_authorization_failed",
+  );
+
+  const redirecting = createHevyClient({
+    fetchImpl: async () => new Response(null, { status: 302, headers: { location: "https://example.com" } }),
+  });
+  await assert.rejects(
+    () => redirecting.exchangeCode({ clientId: "id", clientSecret: "secret" }, "code"),
+    /unexpected redirect/,
+  );
+});
+
 test("mapper separates empty, sparse, unsupported, and supported exercises", () => {
   assert.equal(buildAnalysis([], null).status, "empty");
   assert.equal(buildAnalysis(sampleWorkouts.slice(0, 2), "bench-press").status, "insufficient");
