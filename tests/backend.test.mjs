@@ -312,3 +312,24 @@ test("static assets receive browser security headers", async () => {
   assert.equal(response.headers.get("x-content-type-options"), "nosniff");
   assert.equal(response.headers.get("referrer-policy"), "no-referrer");
 });
+
+test("static CSS and JS get explicit MIME types even when Assets omits them", async () => {
+  const testEnv = {
+    ...env(),
+    ASSETS: {
+      async fetch(request) {
+        const path = new URL(request.url).pathname;
+        return new Response(path.endsWith(".css") ? "body{}" : "export {};", { headers: {} });
+      },
+    },
+  };
+  const app = createApp();
+  const css = await app.fetch(new Request("https://plateau.example/styles.css?v=abc"), testEnv);
+  assert.equal(css.headers.get("content-type"), "text/css; charset=utf-8");
+  assert.equal(css.headers.get("cache-control"), "public, max-age=31536000, immutable");
+  assert.match(css.headers.get("content-security-policy"), /fonts\.googleapis\.com/);
+  assert.match(css.headers.get("content-security-policy"), /sha256-bLmbZaYlWfiI6z1kpqmd9R3rvrNrIECftxf\/Eajt3mc=/);
+  const js = await app.fetch(new Request("https://plateau.example/app.js?v=abc"), testEnv);
+  assert.equal(js.headers.get("content-type"), "text/javascript; charset=utf-8");
+  assert.equal(js.headers.get("x-content-type-options"), "nosniff");
+});

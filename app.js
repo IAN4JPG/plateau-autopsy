@@ -1,5 +1,15 @@
-import { analyzeExercise, simulateNextSet } from "./engine.js";
-import { sampleWorkouts } from "./sample-data.js";
+import { analyzeExercise, simulateNextSet } from "./engine.js?v=25770ca1ea76";
+import { sampleWorkouts } from "./sample-data.js?v=0c550bd79496";
+
+async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const exerciseSelect = document.querySelector("#exercise");
 const connectionStatus = document.querySelector("#connectionStatus");
@@ -234,7 +244,7 @@ function renderDemo() {
 
 async function loadLiveAnalysis(exerciseId = "") {
   const query = exerciseId ? `?exercise=${encodeURIComponent(exerciseId)}` : "";
-  const response = await fetch(`/api/analysis${query}`, { credentials: "same-origin" });
+  const response = await fetchWithTimeout(`/api/analysis${query}`, { credentials: "same-origin" });
   const payload = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error(payload?.message || "Hevy analysis could not be loaded.");
@@ -259,7 +269,7 @@ async function initializeConnection() {
     connectionStatus.textContent = "Hevy connection declined. Demo mode remains available and no account was connected.";
   }
   try {
-    const response = await fetch("/api/session", { credentials: "same-origin" });
+    const response = await fetchWithTimeout("/api/session", { credentials: "same-origin" });
     const payload = await response.json().catch(() => null);
     if (!response.ok || !payload) throw new Error("demo");
     if (!payload.configured) {
@@ -361,7 +371,7 @@ liveModeButton.addEventListener("click", async () => {
 disconnectButton.addEventListener("click", async () => {
   disconnectButton.disabled = true;
   try {
-    const response = await fetch("/api/disconnect", {
+    const response = await fetchWithTimeout("/api/disconnect", {
       method: "POST",
       credentials: "same-origin",
       headers: { "x-csrf-token": csrfToken ?? "" },

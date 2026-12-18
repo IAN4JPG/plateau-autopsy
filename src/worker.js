@@ -87,15 +87,45 @@ async function requireSession(store, config, request, now) {
   return record ? { raw, sessionHash, ...record } : null;
 }
 
+const ASSET_CONTENT_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
+  ".woff2": "font/woff2",
+};
+
 async function serveAssets(request, env) {
   if (!env?.ASSETS) return json({ error: "not_found" }, 404);
   const response = await env.ASSETS.fetch(request);
   const headers = new Headers(response.headers);
-  headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://hevy.com");
+  const url = new URL(request.url);
+  const extension = url.pathname.match(/\.[a-z0-9]+$/i)?.[0].toLowerCase();
+  const contentType = extension ? ASSET_CONTENT_TYPES[extension] : null;
+  // Static Assets can omit Content-Type for some uploaded files. With nosniff,
+  // Chrome then refuses CSS and module scripts, leaving raw HTML. The file
+  // extension is authoritative for our own static asset paths.
+  if (contentType) headers.set("content-type", contentType);
+  else if (!headers.has("content-type") && response.ok) headers.set("content-type", "text/html; charset=utf-8");
+  headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com 'sha256-bLmbZaYlWfiI6z1kpqmd9R3rvrNrIECftxf/Eajt3mc='; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://hevy.com");
   headers.set("referrer-policy", "no-referrer");
   headers.set("x-content-type-options", "nosniff");
   headers.set("x-frame-options", "DENY");
   headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  if (url.searchParams.has("v") && contentType && extension !== ".html") {
+    headers.set("cache-control", "public, max-age=31536000, immutable");
+  } else {
+    headers.set("cache-control", "public, max-age=0, must-revalidate");
+  }
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 

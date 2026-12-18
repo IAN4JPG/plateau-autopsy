@@ -43,3 +43,14 @@ test("motion is meaningful, transform based, and reduced-motion safe", async () 
   assert.match(app, /IntersectionObserver/);
   assert.match(app, /prefers-reduced-motion: reduce/);
 });
+
+test("assets are versioned and critical CSS prevents raw HTML fallback", async () => {
+  const [html, privacy, app] = await Promise.all([read("index.html"), read("privacy.html"), read("app.js")]);
+  assert.match(html, /data-critical-css/);
+  assert.match(privacy, /data-critical-css/);
+  assert.match(html, /styles\.css\?v=[a-f0-9]{12}/);
+  assert.match(html, /app\.js\?v=[a-f0-9]{12}/);
+  assert.match(app, /engine\.js\?v=[a-f0-9]{12}/);
+  assert.match(app, /fetchWithTimeout\("\/api\/session"/);
+  assert.doesNotMatch(html, /Opening the file|Checking connection/);
+});
