@@ -3,90 +3,128 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Plateau Autopsy</title>
-  <meta name="description" content="An independent read-only training insight demo that separates strength, volume, and within-session fatigue plateaus.">
+  <title>Plateau Autopsy — Why your lift stopped moving</title>
+  <meta name="description" content="An independent read-only Hevy companion that separates strength, volume, and within-session fatigue plateaus, then gives one evidence-based next-session decision.">
+  <meta name="theme-color" content="#0a0c0a">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to analysis</a>
-  <main id="main">
-    <header>
-      <p class="eyebrow">Best Insight prototype · read-only Hevy data</p>
-      <h1>Plateau Autopsy</h1>
-      <p class="lede">Your top set stopped moving. Was it strength, volume, or fatigue inside the session? One answer, with the evidence and the next decision.</p>
-      <ol class="judge-path" aria-label="How Plateau Autopsy works">
-        <li><strong>See the demo</strong><span>A fictional plateau is diagnosed immediately.</span></li>
-        <li><strong>Connect Hevy</strong><span>Read-only workout history, no write access.</span></li>
-        <li><strong>Decide the next session</strong><span>Evidence, confidence, and one concrete probe.</span></li>
-      </ol>
-      <section class="connection card" aria-live="polite">
-        <div>
-          <p class="label">Hevy connection</p>
-          <p><span id="modeBadge" class="mode-badge">Demo data</span></p>
-          <p id="connectionStatus" role="status">Checking connection…</p>
-          <p class="fineprint">Read-only <code>read-workout</code> access. Plateau Autopsy does not store raw workouts.</p>
-        </div>
-        <div class="connection-actions">
-          <a id="connectHevy" class="button-link" href="/auth/hevy/start" hidden>Connect Hevy</a>
-          <button id="disconnectHevy" type="button" hidden>Disconnect and delete</button>
-        </div>
-      </section>
-      <div class="toolbar">
-        <label>Exercise
-          <select id="exercise"></select>
-        </label>
-        <button id="emptyDemo" type="button">See empty-data state</button>
-        <button id="resetDemo" type="button">Restore demo data</button>
-        <button id="liveMode" type="button" hidden>Return to live analysis</button>
-      </div>
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="Plateau Autopsy home">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32" role="img"><path d="M4 21h5l3-10 4 14 4-9h8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <span>Plateau Autopsy</span>
+      </a>
+      <nav aria-label="Product">
+        <span class="nav-note">Hevy Labs · Best Insight</span>
+        <a href="privacy.html">Privacy</a>
+        <a href="https://github.com/IAN4JPG/plateau-autopsy/issues">Support</a>
+      </nav>
     </header>
 
-    <section class="verdict card" aria-live="polite">
-      <div>
-        <p class="label">Verdict</p>
-        <p id="analysisState" class="state-pill">Demo diagnosis</p>
-        <h2 id="verdict"></h2>
-        <p id="decision"></p>
-        <p id="dataBasis" class="fineprint"></p>
-      </div>
-      <div class="confidence">
-        <span>Confidence</span>
-        <strong id="confidence"></strong>
-        <p id="confidenceBasis" class="fineprint"></p>
-      </div>
-    </section>
+    <main id="main">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="intro-copy">
+          <p class="eyebrow"><span></span>Training diagnosis, not another dashboard</p>
+          <h1 id="page-title">Why did the lift<br>stop moving?</h1>
+          <p class="lede">Plateau Autopsy separates top-end strength, added volume, and fatigue inside the session. One diagnosis. The evidence behind it. One decision for the next workout.</p>
+          <ol class="judge-path" aria-label="How Plateau Autopsy works">
+            <li><b>01</b><span><strong>Inspect the demo</strong><small>Fictional data, diagnosed instantly.</small></span></li>
+            <li><b>02</b><span><strong>Connect Hevy</strong><small>Read-only history. No write access.</small></span></li>
+            <li><b>03</b><span><strong>Run the probe</strong><small>Know what would prove progress.</small></span></li>
+          </ol>
+        </div>
 
-    <section class="grid">
-      <article class="card">
-        <p class="label">Evidence, not vibes</p>
-        <ul id="evidence"></ul>
-        <p class="fineprint">Estimated 1RM uses Epley. It is a comparison signal, not a promise that you can lift that weight.</p>
-      </article>
-      <article class="card">
-        <p class="label">Last comparable sessions</p>
-        <div id="chart" class="chart" role="img" aria-label="Estimated one rep max by session"></div>
-        <div id="sessions" class="sessions"></div>
-      </article>
-    </section>
+        <section class="connection" aria-live="polite" aria-labelledby="connection-title">
+          <div class="connection-head">
+            <p class="label" id="connection-title">Hevy connection</p>
+            <span id="modeBadge" class="mode-badge">Demo data</span>
+          </div>
+          <p id="connectionStatus" class="connection-status" role="status">Checking connection…</p>
+          <ul class="trust-list">
+            <li><span>Scope</span><strong>read-workout only</strong></li>
+            <li><span>Raw workouts</span><strong>Analyzed, never stored</strong></li>
+            <li><span>Control</span><strong>Disconnect deletes connection data</strong></li>
+          </ul>
+          <div class="connection-actions">
+            <a id="connectHevy" class="button-primary" href="/auth/hevy/start" hidden>Connect Hevy <span aria-hidden="true">→</span></a>
+            <button id="disconnectHevy" class="button-danger" type="button" hidden>Disconnect and delete</button>
+          </div>
+        </section>
+      </section>
 
-    <section class="card simulator">
-      <div>
-        <p class="label">Next-session probe</p>
-        <h2>What would actually prove progress?</h2>
-        <p id="simulation"></p>
-      </div>
-      <label>Added load <output id="weightOut">0 kg</output>
-        <input id="weight" type="range" min="0" max="5" step="2.5" value="0" aria-label="Added load in kilograms">
-      </label>
-      <label>Added reps <output id="repsOut">1 rep</output>
-        <input id="reps" type="range" min="-2" max="3" step="1" value="1" aria-label="Added repetitions">
-      </label>
-    </section>
+      <section class="workspace" aria-label="Plateau analysis">
+        <div class="toolbar">
+          <label class="exercise-field"><span>Exercise</span>
+            <select id="exercise"></select>
+          </label>
+          <div class="toolbar-actions" aria-label="Demo states">
+            <button id="emptyDemo" type="button">Empty state</button>
+            <button id="resetDemo" type="button">Fictional demo</button>
+            <button id="liveMode" type="button" hidden>Return to live</button>
+          </div>
+        </div>
+
+        <section class="verdict" aria-live="polite" aria-labelledby="verdict">
+          <div class="verdict-main">
+            <div class="verdict-kicker"><p class="label">Diagnosis</p><p id="analysisState" class="state-pill">Demo diagnosis</p></div>
+            <h2 id="verdict"></h2>
+            <p id="decision" class="decision"></p>
+            <p id="dataBasis" class="fineprint"></p>
+          </div>
+          <aside class="confidence" aria-label="Diagnosis confidence">
+            <span>Confidence</span>
+            <strong id="confidence"></strong>
+            <p id="confidenceBasis"></p>
+          </aside>
+          <dl class="metric-strip">
+            <div><dt>Comparable sessions</dt><dd id="metricSessions">—</dd></div>
+            <div><dt>Latest top set</dt><dd id="metricTopSet">—</dd></div>
+            <div><dt>Estimated 1RM</dt><dd id="metricE1rm">—</dd></div>
+            <div><dt>Rep falloff</dt><dd id="metricFalloff">—</dd></div>
+          </dl>
+        </section>
+
+        <section class="analysis-grid">
+          <article class="panel evidence-panel">
+            <header><p class="label">Evidence</p><h3>What the data can actually say</h3></header>
+            <ol id="evidence" class="evidence-list"></ol>
+            <p class="fineprint">Estimated 1RM uses Epley. It is a comparison signal, not a promise that you can lift that weight.</p>
+          </article>
+
+          <article class="panel sessions-panel">
+            <header><p class="label">Session trace</p><h3>Top-end strength over time</h3></header>
+            <div id="chart" class="chart" role="img" aria-label="Estimated one rep max by session"></div>
+            <div class="session-head" aria-hidden="true"><span>Date</span><span>Top set</span><span>Falloff</span></div>
+            <div id="sessions" class="sessions"></div>
+          </article>
+        </section>
+
+        <section class="simulator" aria-labelledby="probe-title">
+          <div>
+            <p class="label">Next-session probe</p>
+            <h2 id="probe-title">What would actually<br>prove progress?</h2>
+            <p id="simulation" class="simulation-result"></p>
+          </div>
+          <div class="probe-controls">
+            <label><span>Added load <output id="weightOut">0 kg</output></span>
+              <input id="weight" type="range" min="0" max="5" step="2.5" value="0" aria-label="Added load in kilograms">
+            </label>
+            <label><span>Added reps <output id="repsOut">1 rep</output></span>
+              <input id="reps" type="range" min="-2" max="3" step="1" value="1" aria-label="Added repetitions">
+            </label>
+            <p class="fineprint">A probe is a test, not a command. Stop a set when technique breaks down.</p>
+          </div>
+        </section>
+      </section>
+    </main>
 
     <footer>
-      Independent companion for Hevy Labs. Not affiliated with or endorsed by Hevy. Demo mode uses fictional data. Connected mode reads only the signed-in user's workouts and stores encrypted OAuth tokens server-side. <a href="privacy.html">Privacy policy</a> · <a href="https://github.com/IAN4JPG/plateau-autopsy/issues">Support</a>
+      <span>Independent companion for Hevy Labs. Not affiliated with or endorsed by Hevy.</span>
+      <span><a href="privacy.html">Privacy policy</a> · <a href="https://github.com/IAN4JPG/plateau-autopsy/issues">Support</a></span>
     </footer>
-  </main>
+  </div>
   <script type="module" src="app.js"></script>
 </body>
 </html>

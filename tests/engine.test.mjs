@@ -31,7 +31,7 @@ test("groups by template id and excludes warmup sets", () => {
   }];
   const [session] = exerciseSessions(workouts, "bench-template");
   assert.equal(session.topWeight, 80);
-  assert.equal(session.falloff, 20);
+  assert.equal(session.falloff, 2.9);
   assert.equal(session.sets.length, 2);
 });
 

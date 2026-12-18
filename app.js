@@ -66,6 +66,11 @@ function renderResult(result, message = null) {
   const truncatedText = result?.truncated ? " Older workouts beyond the safety cap were not read." : "";
   document.querySelector("#dataBasis").textContent =
     `${workoutText}${comparable} comparable session${comparable === 1 ? "" : "s"} for this exercise.${truncatedText}`;
+  const latestForMetrics = analysis?.sessions?.at(-1);
+  document.querySelector("#metricSessions").textContent = String(comparable);
+  document.querySelector("#metricTopSet").textContent = latestForMetrics ? `${latestForMetrics.topWeight} kg × ${latestForMetrics.topReps}` : "—";
+  document.querySelector("#metricE1rm").textContent = latestForMetrics ? `${latestForMetrics.estimatedOneRepMax} kg` : "—";
+  document.querySelector("#metricFalloff").textContent = latestForMetrics ? `${latestForMetrics.falloff}%` : "—";
   document.querySelector("#confidenceBasis").textContent = comparable >= 6
     ? "Based on at least six comparable sessions."
     : comparable >= 3
@@ -104,7 +109,7 @@ function renderResult(result, message = null) {
     row.append(
       element("span", session.date),
       element("span", `${session.topWeight} kg x ${session.topReps}`),
-      element("span", `falloff ${session.falloff}%`),
+      element("span", `${session.falloff}%`),
     );
     return row;
   }));

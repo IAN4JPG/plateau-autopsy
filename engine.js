@@ -26,7 +26,9 @@ export function exerciseSessions(workouts, exerciseSelector) {
       const first = sets[0];
       const last = sets[sets.length - 1];
       const volume = sets.reduce((sum, set) => sum + set.weight_kg * set.reps, 0);
-      const falloff = first.reps === 0 ? 0 : ((first.reps - last.reps) / first.reps) * 100;
+      const firstEstimate = epley(first.weight_kg, first.reps);
+  const lastEstimate = epley(last.weight_kg, last.reps);
+  const falloff = firstEstimate === 0 ? 0 : ((firstEstimate - lastEstimate) / firstEstimate) * 100;
       return {
         date: String(workout.start_time ?? "").slice(0, 10),
         title: workout.title,
@@ -75,7 +77,7 @@ export function analyzeExercise(workouts, exerciseSelector) {
   let status = "progressing";
   let verdict = "Progress is still moving";
   let decision = `Keep ${latest.topWeight} kg and chase one more clean rep before adding load.`;
-  if (plateau && falloffChange >= 15) {
+  if (plateau && falloffChange >= 7) {
     status = "fatigue-plateau";
     verdict = "The load is not stuck. Recovery inside the session is.";
     decision = `Keep ${latest.topWeight} kg for the top set, cut the final back-off set, and retest in seven days.`;
@@ -107,7 +109,7 @@ export function analyzeExercise(workouts, exerciseSelector) {
     evidence: [
       `Estimated 1RM moved ${round(e1rmChange)} kg across the last ${recent.length} comparable sessions.`,
       `Session volume changed ${round(volumeChange)} percent over the same window.`,
-      `Rep falloff from first to last set changed ${round(falloffChange)} percentage points.`,
+      `Estimated strength falloff from first to last set changed ${round(falloffChange)} percentage points.`,
       sameTopWeight
         ? `Top weight stayed at ${latest.topWeight} kg in every recent session.`
         : "Top weight changed, so this is not treated as a strict plateau.",
