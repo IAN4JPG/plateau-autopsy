@@ -12,7 +12,7 @@
     "d1_databases": [
         {
             "binding": "DB",
-            "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+            "database_id": "89593d08-19a8-4b9b-b25b-3119786da4d2",
             "database_name": "plateau-autopsy",
             "migrations_dir": "migrations"
         }
@@ -26,12 +26,13 @@
         "required": [
             "HEVY_CLIENT_ID",
             "HEVY_CLIENT_SECRET",
-            "HEVY_REDIRECT_URI",
             "TOKEN_ENCRYPTION_KEY",
             "SESSION_PEPPER"
         ]
     },
     "vars": {
+        "APP_ORIGIN": "https://plateau-autopsy.cavalierout.workers.dev",
+        "HEVY_REDIRECT_URI": "https://plateau-autopsy.cavalierout.workers.dev/auth/callback",
         "MAX_WORKOUT_PAGES": "20"
     },
     "workers_dev": true

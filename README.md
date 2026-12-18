@@ -12,13 +12,14 @@ The first screen gives one diagnosis, the evidence behind it, a confidence level
 
 ## Status
 
-- Public demo: https://ian4jpg.github.io/plateau-autopsy/
-- Privacy policy: https://ian4jpg.github.io/plateau-autopsy/privacy.html
+- Worker demo: https://plateau-autopsy.cavalierout.workers.dev/
+- Privacy policy: https://plateau-autopsy.cavalierout.workers.dev/privacy.html
+- GitHub Pages mirror: https://ian4jpg.github.io/plateau-autopsy/
 - Hevy app: Development, private, scope `read-workout`
-- Backend: Cloudflare Workers and D1 implementation complete and mock-tested, not deployed yet
+- Backend: Cloudflare Worker and D1 deployed; OAuth is intentionally not configured until the Hevy redirect URI is added and the client secret is rotated directly into Cloudflare
 - Contest entry: not submitted yet
 
-The GitHub Pages site is demo-only with fictional data. Its static callback page does not complete OAuth. The live connection will run on the Worker origin after deployment, D1 migration, secret setup, Hevy redirect URI update, and client-secret rotation are verified together.
+Both public sites currently run demo mode with fictional data. The Worker health endpoint reports `configured: false`, and its session and callback endpoints return `connection_not_configured` until Hevy client credentials are added as Cloudflare secrets.
 
 ## Architecture
 

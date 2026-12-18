@@ -1,6 +1,6 @@
 # Plateau Autopsy deployment
 
-Status on 18 December 2026: the Worker backend is implemented and mock-tested, but it has not been deployed. The public GitHub Pages site remains demo-only. Do not connect a Hevy account until the Worker, D1 database, secrets, and exact redirect URI below are verified together.
+Status on 18 December 2026: the Worker and D1 database are deployed at https://plateau-autopsy.cavalierout.workers.dev/. The D1 migration is applied. `TOKEN_ENCRYPTION_KEY` and `SESSION_PEPPER` were generated inside the deployment execution and stored only as Cloudflare secrets. Hevy client credentials are intentionally absent, so `/api/health` reports `configured: false` and OAuth endpoints return `connection_not_configured`. Do not connect a Hevy account until the exact Worker redirect URI is added in Hevy and the client secret is rotated directly into Cloudflare.
 
 ## Architecture
 
@@ -17,40 +17,49 @@ Status on 18 December 2026: the Worker backend is implemented and mock-tested, b
 
 Cloudflare's official Workers pricing page lists a Workers Free plan with 100,000 requests per day, 10 ms CPU per invocation, D1 with 5 million rows read and 100,000 rows written per day, and 5 GB D1 storage. The app caps workout pagination at 20 pages of 10 workouts by default, inside the Workers Free subrequest limit. Exceeding a free limit fails operations rather than creating a paid overage on the Free plan.
 
-This does not prove the user's current Cloudflare account is on the Free plan or that Muse's Cloudflare connector can deploy. On 18 December 2026 the system Cloudflare connector reported `not_connected`. The existing custom Cloudflare connection is documented as a Workers AI token, not a Workers deployment credential. Do not deploy to the user's account until the account, plan, and deployment permission are verified and the user approves the exact deployment preview.
+On 18 December 2026 the connected account had no paid entitlements, no existing Workers, and no D1 databases before this deployment. The workers.dev subdomain, D1 database, migration, Worker, and Static Assets were created through the Cloudflare API without a card, upgrade, purchase, or paid-plan gate. The subscription endpoint was not readable through the connector, so the account plan label itself was not directly returned; the no-cost evidence is the empty entitlement list plus successful free-resource creation without any billing action.
 
 ## Required configuration
 
 Production secrets, entered only in Cloudflare's secret manager or through Wrangler's masked prompt:
 
-- `HEVY_CLIENT_ID`
-- `HEVY_CLIENT_SECRET`
-- `HEVY_REDIRECT_URI`
-- `TOKEN_ENCRYPTION_KEY`
-- `SESSION_PEPPER`
+- `HEVY_CLIENT_ID` (not set yet)
+- `HEVY_CLIENT_SECRET` (not set yet; rotate in Hevy and enter directly into Cloudflare)
+- `TOKEN_ENCRYPTION_KEY` (set during the 18 December 2026 deployment)
+- `SESSION_PEPPER` (set during the 18 December 2026 deployment)
 
-Optional:
+Non-secret variables in `wrangler.jsonc`:
 
-- `APP_ORIGIN`
+- `APP_ORIGIN=https://plateau-autopsy.cavalierout.workers.dev`
+- `HEVY_REDIRECT_URI=https://plateau-autopsy.cavalierout.workers.dev/auth/callback`
+- `MAX_WORKOUT_PAGES=20`
+
+Optional secret:
+
 - `TOKEN_ENCRYPTION_KEY_PREVIOUS` during encryption-key rotation
-- `MAX_WORKOUT_PAGES`, default `20`, maximum `30`
 
 `TOKEN_ENCRYPTION_KEY` must be a base64url-encoded 32-byte random key. `SESSION_PEPPER` must be a long random value. Never paste either value, the Hevy client secret, an authorization code, or a token into chat, GitHub, logs, or `.env.example`.
 
-## Deployment sequence after approval
+## Deployment record and remaining sequence
 
-1. Verify the Cloudflare account and Workers Free plan. Stop if a card or paid upgrade is requested.
-2. Install dependencies with `npm install`.
-3. Create D1 with `npm run d1:create`.
-4. Put the returned database ID in `wrangler.jsonc`, replacing `REPLACE_WITH_D1_DATABASE_ID`.
-5. Apply the remote migration with `npm run d1:migrate:remote`.
-6. Deploy once with `npm run deploy` to obtain the exact `workers.dev` origin.
-7. Set `APP_ORIGIN` to that origin and `HEVY_REDIRECT_URI` to `<origin>/auth/callback` as Worker secrets or variables according to the final Wrangler configuration.
-8. Add the exact Worker callback as a redirect URI in the Hevy Developer Portal. Keep the GitHub Pages callback only if it is still needed for the demo record.
-9. Rotate the Hevy client secret in the Developer Portal and enter the new value directly into Cloudflare as `HEVY_CLIENT_SECRET`. The first secret was shown once and was not stored, so it must not be reused from memory or chat.
-10. Enter `HEVY_CLIENT_ID`, `TOKEN_ENCRYPTION_KEY`, and `SESSION_PEPPER` directly into Cloudflare secrets.
-11. Redeploy, then verify `/api/health`, demo mode, privacy page, OAuth start redirect, state rejection, callback, analysis, refresh, disconnect deletion, and the 10-account development limit with the developer's own account first.
-12. Submit for Hevy integration review only after the live flow passes. Submit the Labs entry only after review requirements and the working judge link are clear.
+Completed on 18 December 2026:
+
+1. Created the account workers.dev subdomain `cavalierout`.
+2. Created D1 database `plateau-autopsy` in APAC with read replication disabled.
+3. Applied `migrations/0001_initial.sql` and recorded it in `d1_migrations`.
+4. Deployed Worker version 1 with Static Assets, D1 binding `DB`, assets binding `ASSETS`, non-secret origin variables, and generated `TOKEN_ENCRYPTION_KEY` plus `SESSION_PEPPER` secrets.
+5. Enabled the workers.dev route and disabled preview URLs.
+6. Verified demo and privacy HTTP 200, health `configured: false`, and session plus callback HTTP 503 `connection_not_configured`.
+
+Remaining:
+
+1. Add `https://plateau-autopsy.cavalierout.workers.dev/auth/callback` as a redirect URI in the Hevy Developer Portal.
+2. Rotate the Hevy client secret in the Developer Portal and enter the new value directly into Cloudflare as `HEVY_CLIENT_SECRET`. The first secret was shown once and was not stored, so it must not be reused from memory or chat.
+3. Enter `HEVY_CLIENT_ID` directly into Cloudflare secrets.
+4. Verify `/api/health` changes to `configured: true`, then test OAuth start, state rejection, callback, analysis, refresh, disconnect deletion, and the 10-account development limit with the developer's own account first.
+5. Submit for Hevy integration review only after the live flow passes. Submit the Labs entry only after review requirements and the working judge link are clear.
+
+Important: a future Worker upload must preserve existing secret bindings. Do not redeploy with a bindings list that omits `TOKEN_ENCRYPTION_KEY` or `SESSION_PEPPER`, because replacing bindings can remove them.
 
 ## Local development
 

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy · Plateau Autopsy</title>
-  <meta name="description" content="Privacy policy for the independent Plateau Autopsy demo and planned read-only Hevy integration.">
+  <meta name="description" content="Privacy policy for the independent Plateau Autopsy demo and read-only Hevy integration.">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -15,18 +15,18 @@
 
     <section class="card prose">
       <h2>Current demo</h2>
-      <p>The GitHub Pages website runs demo mode in your browser with fictional sample workout data. It does not ask you to sign in, connect a Hevy account, enter a password, or provide an authorization code. It does not set advertising cookies and does not send workout data to the project.</p>
-      <p>The demo site is hosted on GitHub Pages. GitHub may process standard technical information, such as IP address, browser type, requested page, and access time, to operate and secure its hosting service. That processing is governed by GitHub's own privacy statement.</p>
+      <p>The Cloudflare Worker website and GitHub Pages mirror currently run demo mode with fictional sample workout data. Hevy OAuth is not configured yet, so the demo does not ask you to sign in, connect a Hevy account, enter a password, or provide an authorization code. It does not set advertising cookies and does not send workout data to the project.</p>
+      <p>The Worker site is hosted by Cloudflare and the mirror is hosted on GitHub Pages. Those providers may process standard technical information, such as IP address, browser type, requested page, and access time, to operate and secure their hosting services. That processing is governed by their own privacy statements.</p>
 
       <h2>Hevy connection</h2>
-      <p>When the live Worker deployment is activated, Plateau Autopsy requests only the <code>read-workout</code> scope. It uses authorized workout history, exercise names, dates, sets, repetitions, and weights only to analyze whether a lift appears constrained by top-end strength, added volume, or fatigue within a session, and to show the evidence and a suggested next-session decision to that same user.</p>
+      <p>When Hevy OAuth is activated on the Worker deployment, Plateau Autopsy requests only the <code>read-workout</code> scope. It uses authorized workout history, exercise names, dates, sets, repetitions, and weights only to analyze whether a lift appears constrained by top-end strength, added volume, or fatigue within a session, and to show the evidence and a suggested next-session decision to that same user.</p>
       <p>Plateau Autopsy does not request write access for the initial integration and never asks for your Hevy password. Authorization happens through Hevy's OAuth flow. Hevy also returns your username and profile picture to every OAuth app; Plateau Autopsy stores the username inside the encrypted connection bundle for display and does not store the profile picture.</p>
       <p>The live service is designed to run on Cloudflare Workers with Cloudflare D1. Cloudflare processes requests and stores the connection records described below as a service provider needed to operate the integration.</p>
 
       <h2>Retention and deletion</h2>
       <p>Raw workouts are fetched for analysis and are not stored in D1. D1 stores hashed OAuth state, hashed session and CSRF identifiers, short-lived hashed rate-limit buckets, and an AES-GCM encrypted bundle containing the Hevy user identifier, username, access token, and rotating refresh token. Session cookies are HttpOnly, Secure, and SameSite=Lax.</p>
       <p>Disconnecting in Plateau Autopsy deletes the stored connection and its sessions from active D1 storage. You can also disconnect the app in Hevy profile settings under Apps and AI plugins, which ends future Hevy access. Backups held by service providers may remain isolated until their documented purge cycle, subject only to a narrow legal or security obligation.</p>
-      <p>The GitHub Pages demo stores no Hevy data, so there is no connected-account data to delete from the demo website.</p>
+      <p>The current demo stores no Hevy data, so there is no connected-account data to delete from the demo website.</p>
 
       <h2>Uses we do not allow</h2>
       <ul>
