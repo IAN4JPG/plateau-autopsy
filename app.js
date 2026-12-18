@@ -15,6 +15,7 @@ let livePayload = null;
 let csrfToken = null;
 let selectedSessionIndex = null;
 let lastResult = null;
+let lastStatus = null;
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -73,14 +74,15 @@ function renderSleeve(container, weight, compact = false) {
   if (!weight) { container.append(element("p", "Bar unloaded", "sleeve-empty")); return []; }
   const plates = plateLoad(weight);
   container.append(element("span", undefined, "sleeve-bar"));
-  for (const plate of plates) {
+  plates.forEach((plate, plateIndex) => {
     const node = element("span", String(plate.denom), "sleeve-plate");
     node.style.background = plate.color;
     node.style.color = plate.denom === 15 || plate.denom === 5 ? "#111820" : "#fff";
-    node.style.width = `${compact ? Math.max(20, plate.width * .72) : plate.width}px`;
-    node.style.height = `${compact ? Math.max(44, plate.height * .34) : plate.height}px`;
+    node.style.setProperty("--plate-w", `${compact ? Math.max(28, plate.width * .72) : plate.width}px`);
+    node.style.setProperty("--plate-h", `${compact ? Math.max(62, plate.height * .48) : plate.height}px`);
+    node.style.setProperty("--plate-index", String(plateIndex));
     container.append(node);
-  }
+  });
   container.append(element("span", undefined, "sleeve-collar"));
   return plates;
 }
@@ -93,8 +95,15 @@ function renderResult(result, message = null) {
   if (selectedSessionIndex === null || selectedSessionIndex >= sessions.length) selectedSessionIndex = Math.max(0, sessions.length - 1);
   const selected = sessions[selectedSessionIndex];
   const latest = sessions.at(-1);
-  document.querySelector("#analysisState").textContent = `${mode === "live" ? "Live case" : "Fictional case"}: ${stateLabels[status] ?? status}`;
-  document.querySelector("#caseStamp").textContent = stateLabels[status] ?? status;
+  document.querySelector("#analysisState").textContent = stateLabels[status] ?? status;
+  const stamp = document.querySelector("#caseStamp");
+  stamp.textContent = stateLabels[status] ?? status;
+  if (status !== lastStatus) {
+    stamp.classList.remove("stamp-press");
+    void stamp.offsetWidth;
+    stamp.classList.add("stamp-press");
+    lastStatus = status;
+  }
   if (latest) {
     document.querySelector("#caseLoad").textContent = `${latest.topWeight} kg × ${latest.topReps}.`;
     document.querySelector("#caseReps").textContent = analysis.exerciseName;
@@ -163,6 +172,7 @@ function renderResult(result, message = null) {
       const track = element("div", undefined, "incision-track");
       const fill = element("div", undefined, "incision-fill");
       fill.style.width = `${Math.max(12, (set.reps / maxReps) * 100)}%`;
+      row.style.setProperty("--incision-index", String(index));
       track.append(fill);
       const estimate = Math.round(set.weight_kg * (1 + set.reps / 30) * 10) / 10;
       row.append(element("b", `${set.weight_kg}×${set.reps}`), track, element("span", `${estimate} kg`));
@@ -185,6 +195,29 @@ function renderResult(result, message = null) {
     renderSleeve(document.querySelector("#probePlates"), 0, true);
     document.querySelector("#simulation").textContent = "A comparable top set is needed before writing the next attempt.";
   }
+
+  document.querySelectorAll(".specimen-facts dd, .case-facts dd, #probeAttempt").forEach((node) => {
+    node.classList.remove("value-tick");
+    void node.offsetWidth;
+    node.classList.add("value-tick");
+  });
+}
+
+function setupMotion() {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  if (reduceMotion.matches || !("IntersectionObserver" in window)) return;
+  document.body.classList.add("motion-ready");
+  const sections = document.querySelectorAll(".connection, .bench, .findings, .probe");
+  sections.forEach((section, index) => {
+    section.classList.add("reveal-section");
+    section.style.setProperty("--reveal-delay", `${Math.min(index, 2) * 45}ms`);
+  });
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      entry.target.classList.toggle("is-visible", entry.isIntersecting);
+    }
+  }, { threshold: .08, rootMargin: "-4% 0px -8% 0px" });
+  sections.forEach((section) => observer.observe(section));
 }
 
 function renderDemo() {
@@ -350,6 +383,7 @@ disconnectButton.addEventListener("click", async () => {
   }
 });
 
+setupMotion();
 initializeConnection();
 
 document.querySelector("#sessionScrub").addEventListener("input", (event) => { selectedSessionIndex = Number(event.target.value); if (lastResult) renderResult(lastResult); });
