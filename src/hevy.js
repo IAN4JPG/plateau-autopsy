@@ -59,10 +59,14 @@ export function createHevyClient({ fetchImpl = fetch } = {}) {
     }
     const payload = await readJson(response);
     if (!response.ok) {
-      throw new HevyError("Hevy authorization could not be completed", {
-        status: response.status === 400 || response.status === 401 ? 401 : 502,
-        code: "hevy_authorization_failed",
-      });
+      const revoked = fields.grant_type === "refresh_token" && (response.status === 400 || response.status === 401);
+      throw new HevyError(
+        revoked ? "Hevy authorization expired or was revoked" : "Hevy authorization could not be completed",
+        {
+          status: response.status === 400 || response.status === 401 ? 401 : 502,
+          code: revoked ? "hevy_reconnect_required" : "hevy_authorization_failed",
+        },
+      );
     }
     if (!payload?.access_token || !payload?.refresh_token) {
       throw new HevyError("Hevy token response was incomplete");

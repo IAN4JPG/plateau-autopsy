@@ -249,3 +249,66 @@ test("expired access token refreshes once and stores the rotated refresh token e
   const bundle = await decryptJson(connection.encryptedBundle, [encryptionKey], connection.userKey);
   assert.equal(bundle.refreshToken, "refresh-2");
 });
+
+test("revoked Hevy access deletes stored connection and sessions", async () => {
+  const testEnv = env();
+  const app = createApp({
+    now: () => 1_800_000_000_000,
+    hevy: {
+      async exchangeCode() {
+        return {
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          expires_in: 3600,
+          user_id: "user-1",
+          username: "lifter",
+        };
+      },
+      async refresh() {
+        throw new HevyError("Hevy authorization expired or was revoked", {
+          status: 401,
+          code: "hevy_reconnect_required",
+        });
+      },
+      async fetchWorkouts() {
+        throw new HevyError("Hevy authorization expired or was revoked", {
+          status: 401,
+          code: "hevy_reconnect_required",
+        });
+      },
+    },
+  });
+  const start = await app.fetch(new Request("https://plateau.example/auth/hevy/start"), testEnv);
+  const state = new URL(start.headers.get("location")).searchParams.get("state");
+  const callback = await app.fetch(new Request(
+    `https://plateau.example/auth/callback?code=x&state=${state}`,
+    { headers: { cookie: cookieHeader(start) } },
+  ), testEnv);
+  const sessionCookie = cookieHeader(callback);
+  const analysis = await app.fetch(new Request("https://plateau.example/api/analysis", {
+    headers: { cookie: sessionCookie },
+  }), testEnv);
+  assert.equal(analysis.status, 401);
+  assert.equal((await analysis.json()).error, "hevy_reconnect_required");
+  assert.equal(testEnv.STORE.connections.size, 0);
+  assert.equal(testEnv.STORE.sessions.size, 0);
+});
+
+test("static assets receive browser security headers", async () => {
+  const testEnv = {
+    ...env(),
+    ASSETS: {
+      async fetch() {
+        return new Response("<!doctype html><title>Plateau Autopsy</title>", {
+          headers: { "content-type": "text/html" },
+        });
+      },
+    },
+  };
+  const app = createApp();
+  const response = await app.fetch(new Request("https://plateau.example/"), testEnv);
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+});

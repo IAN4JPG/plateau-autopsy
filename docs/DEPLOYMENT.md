@@ -1,6 +1,6 @@
 # Plateau Autopsy deployment
 
-Status on 18 December 2026: the Worker and D1 database are deployed at https://plateau-autopsy.cavalierout.workers.dev/. The D1 migration is applied. `TOKEN_ENCRYPTION_KEY` and `SESSION_PEPPER` were generated inside the deployment execution and stored only as Cloudflare secrets. Hevy client credentials are intentionally absent, so `/api/health` reports `configured: false` and OAuth endpoints return `connection_not_configured`. Do not connect a Hevy account until the exact Worker redirect URI is added in Hevy and the client secret is rotated directly into Cloudflare.
+Status on 18 December 2026: the Worker and D1 database are deployed at https://plateau-autopsy.cavalierout.workers.dev/. The D1 migration is applied. Hevy client credentials and internal encryption/session secrets are stored only as Cloudflare secrets. `/api/health` reports `configured: true` with scope `read-workout`. The developer account has completed connect, empty live analysis, refresh persistence, disconnect deletion, and reconnect testing.
 
 ## Architecture
 
@@ -11,7 +11,7 @@ Status on 18 December 2026: the Worker and D1 database are deployed at https://p
 - Hevy's official OAuth documentation specifies a random `state`, server-side code exchange, one-hour access tokens, and single-use rotating refresh tokens. It does not document PKCE, so this implementation does not send undocumented PKCE parameters.
 - OAuth state is random, bound to a short-lived HttpOnly browser cookie, expires in 10 minutes, and is consumed once.
 - Refresh is serialized with a D1 lease per connection so the same single-use refresh token is not refreshed concurrently.
-- Disconnect deletes the connection and all of its sessions from D1. Hevy does not document a token revocation endpoint in the OAuth guide, so users can also disconnect the app in Hevy profile settings under Apps and AI plugins.
+- Disconnect deletes the connection and all of its sessions from D1. Users can also disconnect the app in Hevy profile settings under Apps and AI plugins; when the next API or refresh attempt is rejected as revoked, the Worker deletes the stored connection and sessions before asking the user to reconnect.
 
 ## Free-tier fit
 
@@ -23,8 +23,8 @@ On 18 December 2026 the connected account had no paid entitlements, no existing 
 
 Production secrets, entered only in Cloudflare's secret manager or through Wrangler's masked prompt:
 
-- `HEVY_CLIENT_ID` (not set yet)
-- `HEVY_CLIENT_SECRET` (not set yet; rotate in Hevy and enter directly into Cloudflare)
+- `HEVY_CLIENT_ID` (set in Cloudflare)
+- `HEVY_CLIENT_SECRET` (rotated in Hevy and entered directly into Cloudflare)
 - `TOKEN_ENCRYPTION_KEY` (set during the 18 December 2026 deployment)
 - `SESSION_PEPPER` (set during the 18 December 2026 deployment)
 
@@ -51,13 +51,13 @@ Completed on 18 December 2026:
 5. Enabled the workers.dev route and disabled preview URLs.
 6. Verified demo and privacy HTTP 200, health `configured: false`, and session plus callback HTTP 503 `connection_not_configured`.
 
-Remaining:
+Remaining before integration review and Labs submission:
 
-1. Add `https://plateau-autopsy.cavalierout.workers.dev/auth/callback` as a redirect URI in the Hevy Developer Portal.
-2. Rotate the Hevy client secret in the Developer Portal and enter the new value directly into Cloudflare as `HEVY_CLIENT_SECRET`. The first secret was shown once and was not stored, so it must not be reused from memory or chat.
-3. Enter `HEVY_CLIENT_ID` directly into Cloudflare secrets.
-4. Verify `/api/health` changes to `configured: true`, then test OAuth start, state rejection, callback, analysis, refresh, disconnect deletion, and the 10-account development limit with the developer's own account first.
-5. Submit for Hevy integration review only after the live flow passes. Submit the Labs entry only after review requirements and the working judge link are clear.
+1. Capture final screenshots and a 60-second demo using fictional demo data plus the empty live state.
+2. Test with at least one additional genuine Hevy account that has comparable weighted sessions, within the 10-account development limit.
+3. Confirm the Developer Portal review form fields and support contact.
+4. Submit integration review only after the user approves the exact preview.
+5. Submit the Labs entry only after review requirements and the working judge link are clear.
 
 Important: a future Worker upload must preserve existing secret bindings. Do not redeploy with a bindings list that omits `TOKEN_ENCRYPTION_KEY` or `SESSION_PEPPER`, because replacing bindings can remove them.
 

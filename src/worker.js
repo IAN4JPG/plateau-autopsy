@@ -87,6 +87,18 @@ async function requireSession(store, config, request, now) {
   return record ? { raw, sessionHash, ...record } : null;
 }
 
+async function serveAssets(request, env) {
+  if (!env?.ASSETS) return json({ error: "not_found" }, 404);
+  const response = await env.ASSETS.fetch(request);
+  const headers = new Headers(response.headers);
+  headers.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self' https://hevy.com");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-frame-options", "DENY");
+  headers.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 async function decryptBundle(config, connection) {
   return decryptJson(connection.encryptedBundle, config.encryptionKeys, connection.userKey);
 }
@@ -154,7 +166,7 @@ export function createApp({ hevy = createHevyClient(), now = () => Date.now() } 
           if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
             return json({ error: "connection_not_configured", demoAvailable: true }, 503);
           }
-          return env?.ASSETS ? env.ASSETS.fetch(request) : json({ error: "not_found" }, 404);
+          return serveAssets(request, env);
         }
 
         if (url.pathname === "/auth/hevy/start") {
@@ -258,27 +270,35 @@ export function createApp({ hevy = createHevyClient(), now = () => Date.now() } 
           if (!(await rateLimit(store, config, request, "analysis", 120, currentTime))) {
             return json({ error: "rate_limited" }, 429, { "retry-after": "3600" });
           }
-          let refreshed = await refreshIfNeeded({
-            store, config, hevy, connection: record.connection, now: currentTime,
-          });
           let result;
+          let refreshed;
           try {
-            result = await hevy.fetchWorkouts(refreshed.bundle.accessToken, {
-              maxPages: config.maxWorkoutPages,
-            });
-          } catch (error) {
-            if (!(error instanceof HevyError) || error.code !== "hevy_reconnect_required") throw error;
             refreshed = await refreshIfNeeded({
-              store,
-              config,
-              hevy,
-              connection: refreshed.connection,
-              now: currentTime,
-              force: true,
+              store, config, hevy, connection: record.connection, now: currentTime,
             });
-            result = await hevy.fetchWorkouts(refreshed.bundle.accessToken, {
-              maxPages: config.maxWorkoutPages,
-            });
+            try {
+              result = await hevy.fetchWorkouts(refreshed.bundle.accessToken, {
+                maxPages: config.maxWorkoutPages,
+              });
+            } catch (error) {
+              if (!(error instanceof HevyError) || error.code !== "hevy_reconnect_required") throw error;
+              refreshed = await refreshIfNeeded({
+                store,
+                config,
+                hevy,
+                connection: refreshed.connection,
+                now: currentTime,
+                force: true,
+              });
+              result = await hevy.fetchWorkouts(refreshed.bundle.accessToken, {
+                maxPages: config.maxWorkoutPages,
+              });
+            }
+          } catch (error) {
+            if (error instanceof HevyError && error.code === "hevy_reconnect_required") {
+              await store.deleteConnection(record.connection.userKey);
+            }
+            throw error;
           }
           return json({
             connected: true,
@@ -311,7 +331,7 @@ export function createApp({ hevy = createHevyClient(), now = () => Date.now() } 
         if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) {
           return json({ error: "not_found" }, 404);
         }
-        return env?.ASSETS ? env.ASSETS.fetch(request) : json({ error: "not_found" }, 404);
+        return serveAssets(request, env);
       } catch (error) {
         if (error instanceof HevyError) {
           const headers = error.retryAfter ? { "retry-after": String(error.retryAfter) } : {};

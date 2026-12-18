@@ -16,10 +16,10 @@ The first screen gives one diagnosis, the evidence behind it, a confidence level
 - Privacy policy: https://plateau-autopsy.cavalierout.workers.dev/privacy.html
 - GitHub Pages mirror: https://ian4jpg.github.io/plateau-autopsy/
 - Hevy app: Development, private, scope `read-workout`
-- Backend: Cloudflare Worker and D1 deployed; OAuth is intentionally not configured until the Hevy redirect URI is added and the client secret is rotated directly into Cloudflare
+- Backend: Cloudflare Worker and D1 deployed; OAuth configured with `read-workout` only
 - Contest entry: not submitted yet
 
-Both public sites currently run demo mode with fictional data. The Worker health endpoint reports `configured: false`, and its session and callback endpoints return `connection_not_configured` until Hevy client credentials are added as Cloudflare secrets.
+The Worker site offers fictional demo data and live read-only analysis after Hevy authorization. The GitHub Pages mirror remains demo-only. An empty Hevy account produces an honest empty state rather than an invented diagnosis.
 
 ## Architecture
 
@@ -31,7 +31,7 @@ Both public sites currently run demo mode with fictional data. The Worker health
 - Access-token refresh is serialized per connection because Hevy refresh tokens are single-use and rotate.
 - Workout pagination uses `page` and `pageSize=10`, capped at 20 pages by default.
 - Empty, sparse, and unsupported exercise states are explicit. Warmup sets are excluded and exercises are grouped by `exercise_template_id`.
-- Disconnect deletes the stored connection and sessions. Users can also disconnect in Hevy profile settings under Apps and AI plugins.
+- Disconnect deletes the stored connection and sessions. If access is revoked in Hevy, the next rejected API or refresh attempt deletes the stored connection and sessions before asking the user to reconnect.
 
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the free-tier assessment, required secrets, deployment sequence, and rotation procedure.
 
@@ -62,4 +62,4 @@ The initial integration requests only `read-workout`. It does not request routin
 3. Inspect the evidence: estimated 1RM is flat while rep falloff worsens.
 4. Move the probe slider to show what would count as progress.
 5. Open the empty-data state to verify that the app refuses to invent insight.
-6. In live mode, connect Hevy and repeat the same diagnosis on the judge's own read-only workout history.
+6. In live mode, connect Hevy and repeat the same diagnosis on the judge's own read-only workout history. Empty, sparse, unsupported, and truncated histories are labelled explicitly.
