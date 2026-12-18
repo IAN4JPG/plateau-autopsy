@@ -1,0 +1,10 @@
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+!.env.example
+.wrangler/
+node_modules/
+RESEARCH-AND-PLAN.md
+*.muse-github-snapshot-sync.json
+*.muse-github-snapshot-sync.json.tmp-*

@@ -1,0 +1,17 @@
+{
+    "devDependencies": {
+        "wrangler": "^4.0.0"
+    },
+    "name": "plateau-autopsy",
+    "private": true,
+    "scripts": {
+        "d1:create": "wrangler d1 create plateau-autopsy",
+        "d1:migrate:local": "wrangler d1 migrations apply plateau-autopsy --local",
+        "d1:migrate:remote": "wrangler d1 migrations apply plateau-autopsy --remote",
+        "deploy": "wrangler deploy",
+        "dev": "wrangler dev",
+        "test": "node --test"
+    },
+    "type": "module",
+    "version": "0.2.0"
+}

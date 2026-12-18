@@ -1,0 +1,203 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { base64UrlEncode, decryptJson, encryptJson } from "../src/crypto.js";
+import { createHevyClient, HevyError } from "../src/hevy.js";
+import { buildAnalysis } from "../src/mapper.js";
+import { MemoryStore } from "../src/store.js";
+import { createApp } from "../src/worker.js";
+import { sampleWorkouts } from "../sample-data.js";
+
+const encryptionKey = base64UrlEncode(new Uint8Array(32).fill(7));
+const env = () => ({
+  STORE: new MemoryStore(),
+  HEVY_CLIENT_ID: "client-id",
+  HEVY_CLIENT_SECRET: "client-secret",
+  HEVY_REDIRECT_URI: "https://plateau.example/auth/callback",
+  APP_ORIGIN: "https://plateau.example",
+  TOKEN_ENCRYPTION_KEY: encryptionKey,
+  SESSION_PEPPER: "test-session-pepper",
+});
+
+function cookieHeader(response) {
+  const values = response.headers.getSetCookie?.() ?? [response.headers.get("set-cookie")];
+  return values.filter(Boolean).map((value) => value.split(";")[0]).join("; ");
+}
+
+test("encrypts token bundles with authenticated associated data", async () => {
+  const encrypted = await encryptJson({ refreshToken: "secret" }, encryptionKey, "user-key");
+  assert.doesNotMatch(encrypted, /secret/);
+  assert.deepEqual(await decryptJson(encrypted, [encryptionKey], "user-key"), { refreshToken: "secret" });
+  await assert.rejects(() => decryptJson(encrypted, [encryptionKey], "other-user"));
+});
+
+test("Hevy client paginates workouts and surfaces 429 without retrying", async () => {
+  let calls = 0;
+  const client = createHevyClient({
+    fetchImpl: async (url) => {
+      calls += 1;
+      const page = Number(new URL(url).searchParams.get("page"));
+      return Response.json({ page, page_count: 2, workouts: [{ id: `w${page}` }] });
+    },
+  });
+  const result = await client.fetchWorkouts("token", { maxPages: 20 });
+  assert.equal(calls, 2);
+  assert.equal(result.workouts.length, 2);
+
+  let limitedCalls = 0;
+  const limited = createHevyClient({
+    fetchImpl: async () => {
+      limitedCalls += 1;
+      return new Response("", { status: 429, headers: { "retry-after": "90" } });
+    },
+  });
+  await assert.rejects(
+    () => limited.fetchWorkouts("token"),
+    (error) => error instanceof HevyError && error.status === 429 && error.retryAfter === 90,
+  );
+  assert.equal(limitedCalls, 1);
+});
+
+test("mapper separates empty, sparse, unsupported, and supported exercises", () => {
+  assert.equal(buildAnalysis([], null).status, "empty");
+  assert.equal(buildAnalysis(sampleWorkouts.slice(0, 2), "bench-press").status, "insufficient");
+  const unsupported = buildAnalysis([{
+    id: "run",
+    start_time: "2026-12-01T10:00:00Z",
+    exercises: [{
+      exercise_template_id: "treadmill",
+      title: "Treadmill",
+      sets: [{ type: "normal", weight_kg: null, reps: null, distance_meters: 1000, duration_seconds: 300 }],
+    }],
+  }], "treadmill");
+  assert.equal(unsupported.status, "unsupported");
+  assert.match(unsupported.message, /Duration|Distance/);
+  assert.equal(buildAnalysis(sampleWorkouts, "bench-press").status, "fatigue-plateau");
+});
+
+test("OAuth callback is state-bound, one-time, and disconnect deletes the connection", async () => {
+  const testEnv = env();
+  let exchangeCalls = 0;
+  const app = createApp({
+    now: () => 1_800_000_000_000,
+    hevy: {
+      async exchangeCode(config, code) {
+        exchangeCalls += 1;
+        assert.equal(config.redirectUri, "https://plateau.example/auth/callback");
+        assert.equal(code, "auth-code");
+        return {
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          expires_in: 3600,
+          user_id: "user-1",
+          username: "lifter",
+        };
+      },
+      async refresh() { throw new Error("not expected"); },
+      async fetchWorkouts(token) {
+        assert.equal(token, "access-1");
+        return { workouts: sampleWorkouts, pageCount: 1, truncated: false };
+      },
+    },
+  });
+
+  const start = await app.fetch(new Request("https://plateau.example/auth/hevy/start"), testEnv);
+  assert.equal(start.status, 303);
+  const authorize = new URL(start.headers.get("location"));
+  assert.equal(authorize.origin, "https://hevy.com");
+  assert.equal(authorize.searchParams.get("redirect_uri"), "https://plateau.example/auth/callback");
+  assert.equal(authorize.searchParams.has("code_challenge"), false);
+  const state = authorize.searchParams.get("state");
+  const oauthCookie = cookieHeader(start);
+
+  const callbackUrl = `https://plateau.example/auth/callback?code=auth-code&state=${state}`;
+  const callback = await app.fetch(new Request(callbackUrl, { headers: { cookie: oauthCookie } }), testEnv);
+  assert.equal(callback.status, 303);
+  assert.equal(exchangeCalls, 1);
+  const sessionCookie = cookieHeader(callback);
+  assert.match(sessionCookie, /plateau_session=/);
+
+  const replay = await app.fetch(new Request(callbackUrl, { headers: { cookie: oauthCookie } }), testEnv);
+  assert.equal(replay.status, 400);
+  assert.equal(exchangeCalls, 1);
+
+  const session = await app.fetch(
+    new Request("https://plateau.example/api/session", { headers: { cookie: sessionCookie } }),
+    testEnv,
+  );
+  const sessionPayload = await session.json();
+  assert.equal(sessionPayload.connected, true);
+  assert.equal(sessionPayload.username, "lifter");
+
+  const analysis = await app.fetch(
+    new Request("https://plateau.example/api/analysis?exercise=bench-press", {
+      headers: { cookie: sessionCookie },
+    }),
+    testEnv,
+  );
+  assert.equal(analysis.status, 200);
+  assert.equal((await analysis.json()).status, "fatigue-plateau");
+
+  const badDisconnect = await app.fetch(new Request("https://plateau.example/api/disconnect", {
+    method: "POST",
+    headers: { cookie: sessionCookie, origin: "https://plateau.example", "x-csrf-token": "wrong" },
+  }), testEnv);
+  assert.equal(badDisconnect.status, 403);
+
+  const disconnect = await app.fetch(new Request("https://plateau.example/api/disconnect", {
+    method: "POST",
+    headers: {
+      cookie: sessionCookie,
+      origin: "https://plateau.example",
+      "x-csrf-token": sessionPayload.csrfToken,
+    },
+  }), testEnv);
+  assert.equal(disconnect.status, 200);
+  assert.equal(testEnv.STORE.connections.size, 0);
+  assert.equal(testEnv.STORE.sessions.size, 0);
+});
+
+test("expired access token refreshes once and stores the rotated refresh token encrypted", async () => {
+  const testEnv = env();
+  let refreshCalls = 0;
+  let now = 1_800_000_000_000;
+  const app = createApp({
+    now: () => now,
+    hevy: {
+      async exchangeCode() {
+        return {
+          access_token: "access-1",
+          refresh_token: "refresh-1",
+          expires_in: 60,
+          user_id: "user-1",
+          username: "lifter",
+        };
+      },
+      async refresh(config, refreshToken) {
+        refreshCalls += 1;
+        assert.equal(refreshToken, "refresh-1");
+        return { access_token: "access-2", refresh_token: "refresh-2", expires_in: 3600 };
+      },
+      async fetchWorkouts(token) {
+        assert.equal(token, "access-2");
+        return { workouts: sampleWorkouts, pageCount: 1, truncated: false };
+      },
+    },
+  });
+  const start = await app.fetch(new Request("https://plateau.example/auth/hevy/start"), testEnv);
+  const state = new URL(start.headers.get("location")).searchParams.get("state");
+  const callback = await app.fetch(new Request(
+    `https://plateau.example/auth/callback?code=x&state=${state}`,
+    { headers: { cookie: cookieHeader(start) } },
+  ), testEnv);
+  const sessionCookie = cookieHeader(callback);
+  now += 120_000;
+  const analysis = await app.fetch(new Request("https://plateau.example/api/analysis", {
+    headers: { cookie: sessionCookie },
+  }), testEnv);
+  assert.equal(analysis.status, 200);
+  assert.equal(refreshCalls, 1);
+  const [connection] = testEnv.STORE.connections.values();
+  assert.doesNotMatch(connection.encryptedBundle, /refresh-2|access-2/);
+  const bundle = await decryptJson(connection.encryptedBundle, [encryptionKey], connection.userKey);
+  assert.equal(bundle.refreshToken, "refresh-2");
+});

@@ -1,0 +1,38 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "assets": {
+        "binding": "ASSETS",
+        "directory": ".",
+        "run_worker_first": [
+            "/api/*",
+            "/auth/*"
+        ]
+    },
+    "compatibility_date": "2025-01-01",
+    "d1_databases": [
+        {
+            "binding": "DB",
+            "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+            "database_name": "plateau-autopsy",
+            "migrations_dir": "migrations"
+        }
+    ],
+    "main": "src/worker.js",
+    "name": "plateau-autopsy",
+    "observability": {
+        "enabled": false
+    },
+    "secrets": {
+        "required": [
+            "HEVY_CLIENT_ID",
+            "HEVY_CLIENT_SECRET",
+            "HEVY_REDIRECT_URI",
+            "TOKEN_ENCRYPTION_KEY",
+            "SESSION_PEPPER"
+        ]
+    },
+    "vars": {
+        "MAX_WORKOUT_PAGES": "20"
+    },
+    "workers_dev": true
+}

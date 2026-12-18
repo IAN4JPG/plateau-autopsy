@@ -5,12 +5,20 @@ const round = (value, digits = 1) => {
   return Math.round(value * factor) / factor;
 };
 
-export function exerciseSessions(workouts, exerciseName) {
+export function isComparableSet(set) {
+  return set?.type !== "warmup" && Number(set?.weight_kg) > 0 && Number(set?.reps) > 0;
+}
+
+export function exerciseSessions(workouts, exerciseSelector) {
   return workouts
     .map((workout) => {
-      const exercise = workout.exercises.find((item) => item.title === exerciseName);
+      const exercise = (workout.exercises ?? []).find(
+        (item) => item.exercise_template_id === exerciseSelector || item.title === exerciseSelector,
+      );
       if (!exercise) return null;
-      const sets = exercise.sets.filter((set) => set.weight_kg > 0 && set.reps > 0);
+      const sets = (exercise.sets ?? [])
+        .filter(isComparableSet)
+        .sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
       if (!sets.length) return null;
       const top = sets.reduce((best, set) =>
         epley(set.weight_kg, set.reps) > epley(best.weight_kg, best.reps) ? set : best,
@@ -20,8 +28,10 @@ export function exerciseSessions(workouts, exerciseName) {
       const volume = sets.reduce((sum, set) => sum + set.weight_kg * set.reps, 0);
       const falloff = first.reps === 0 ? 0 : ((first.reps - last.reps) / first.reps) * 100;
       return {
-        date: workout.start_time.slice(0, 10),
+        date: String(workout.start_time ?? "").slice(0, 10),
         title: workout.title,
+        exerciseTemplateId: exercise.exercise_template_id ?? null,
+        exerciseName: exercise.title ?? "Exercise",
         sets,
         topWeight: top.weight_kg,
         topReps: top.reps,
@@ -34,11 +44,13 @@ export function exerciseSessions(workouts, exerciseName) {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function analyzeExercise(workouts, exerciseName) {
-  const sessions = exerciseSessions(workouts, exerciseName);
+export function analyzeExercise(workouts, exerciseSelector) {
+  const sessions = exerciseSessions(workouts, exerciseSelector);
+  const exerciseName = sessions.at(-1)?.exerciseName ?? exerciseSelector;
   if (sessions.length < 3) {
     return {
       exerciseName,
+      exerciseTemplateId: sessions.at(-1)?.exerciseTemplateId ?? exerciseSelector,
       sessions,
       status: "insufficient",
       verdict: "Not enough evidence yet",
@@ -79,6 +91,7 @@ export function analyzeExercise(workouts, exerciseName) {
 
   return {
     exerciseName,
+    exerciseTemplateId: latest.exerciseTemplateId,
     sessions,
     recent,
     status,

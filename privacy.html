@@ -15,16 +15,18 @@
 
     <section class="card prose">
       <h2>Current demo</h2>
-      <p>The public website currently runs entirely in your browser with fictional sample workout data. It does not ask you to sign in, connect a Hevy account, enter a password, or provide an authorization code. It does not set advertising cookies and does not send workout data to the project.</p>
-      <p>The site is hosted on GitHub Pages. GitHub may process standard technical information, such as IP address, browser type, requested page, and access time, to operate and secure its hosting service. That processing is governed by GitHub's own privacy statement.</p>
+      <p>The GitHub Pages website runs demo mode in your browser with fictional sample workout data. It does not ask you to sign in, connect a Hevy account, enter a password, or provide an authorization code. It does not set advertising cookies and does not send workout data to the project.</p>
+      <p>The demo site is hosted on GitHub Pages. GitHub may process standard technical information, such as IP address, browser type, requested page, and access time, to operate and secure its hosting service. That processing is governed by GitHub's own privacy statement.</p>
 
-      <h2>Planned Hevy connection</h2>
-      <p>If the Hevy connection is activated, Plateau Autopsy will request only the <code>workout:read</code> scope. It will use authorized workout history, exercise names, dates, sets, repetitions, and weights only to analyze whether a lift appears constrained by top-end strength, added volume, or fatigue within a session, and to show the evidence and a suggested next-session decision to that same user.</p>
-      <p>Plateau Autopsy will not request write access for the initial integration. It will not ask for your Hevy password. Authorization will happen through Hevy's OAuth flow.</p>
+      <h2>Hevy connection</h2>
+      <p>When the live Worker deployment is activated, Plateau Autopsy requests only the <code>read-workout</code> scope. It uses authorized workout history, exercise names, dates, sets, repetitions, and weights only to analyze whether a lift appears constrained by top-end strength, added volume, or fatigue within a session, and to show the evidence and a suggested next-session decision to that same user.</p>
+      <p>Plateau Autopsy does not request write access for the initial integration and never asks for your Hevy password. Authorization happens through Hevy's OAuth flow. Hevy also returns your username and profile picture to every OAuth app; Plateau Autopsy stores the username inside the encrypted connection bundle for display and does not store the profile picture.</p>
+      <p>The live service is designed to run on Cloudflare Workers with Cloudflare D1. Cloudflare processes requests and stores the connection records described below as a service provider needed to operate the integration.</p>
 
       <h2>Retention and deletion</h2>
-      <p>Workout data will be kept only for as long as needed to provide the analysis and operate the connected account. OAuth tokens, if stored, will be protected server-side and never placed in this public website or source repository. When a user disconnects Plateau Autopsy or asks for deletion, stored Hevy workout data and tokens for that user will be deleted without undue delay, subject only to a narrow legal or security obligation that requires temporary retention.</p>
-      <p>The current demo stores no Hevy data, so there is no connected-account data to delete from this website today.</p>
+      <p>Raw workouts are fetched for analysis and are not stored in D1. D1 stores hashed OAuth state, hashed session and CSRF identifiers, short-lived hashed rate-limit buckets, and an AES-GCM encrypted bundle containing the Hevy user identifier, username, access token, and rotating refresh token. Session cookies are HttpOnly, Secure, and SameSite=Lax.</p>
+      <p>Disconnecting in Plateau Autopsy deletes the stored connection and its sessions from active D1 storage. You can also disconnect the app in Hevy profile settings under Apps and AI plugins, which ends future Hevy access. Backups held by service providers may remain isolated until their documented purge cycle, subject only to a narrow legal or security obligation.</p>
+      <p>The GitHub Pages demo stores no Hevy data, so there is no connected-account data to delete from the demo website.</p>
 
       <h2>Uses we do not allow</h2>
       <ul>
@@ -36,7 +38,7 @@
       </ul>
 
       <h2>Your choices</h2>
-      <p>Before a connection is activated, you can use the demo without providing personal data. After activation, you will be able to decline authorization, disconnect the integration, and request deletion of stored connected-account data. Questions and deletion requests can be raised through the project's public GitHub repository issues. Do not post passwords, tokens, authorization codes, or private workout exports in a public issue.</p>
+      <p>You can use the demo without providing personal data. In live mode you can decline authorization, disconnect in Plateau Autopsy to delete stored connection data, disconnect in Hevy settings to end future access, and request deletion help through the project's public GitHub repository issues. Do not post passwords, tokens, authorization codes, or private workout exports in a public issue.</p>
 
       <h2>Security and limits</h2>
       <p>Plateau Autopsy provides training analysis, not medical advice, diagnosis, or injury treatment. Estimated one-repetition maximum is a comparison signal, not a guarantee of lifting ability. No internet service can promise absolute security, but access will be limited to the minimum scope and data needed for the feature.</p>

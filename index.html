@@ -13,6 +13,17 @@
       <p class="eyebrow">Best Insight prototype · read-only Hevy data</p>
       <h1>Plateau Autopsy</h1>
       <p class="lede">Your top set stopped moving. Was it strength, volume, or fatigue inside the session? One answer, with the evidence and the next decision.</p>
+      <section class="connection card" aria-live="polite">
+        <div>
+          <p class="label">Hevy connection</p>
+          <p id="connectionStatus">Checking connection…</p>
+          <p class="fineprint">Read-only <code>read-workout</code> access. Plateau Autopsy does not store raw workouts.</p>
+        </div>
+        <div class="connection-actions">
+          <a id="connectHevy" class="button-link" href="/auth/hevy/start" hidden>Connect Hevy</a>
+          <button id="disconnectHevy" type="button" hidden>Disconnect and delete</button>
+        </div>
+      </section>
       <div class="toolbar">
         <label>Exercise
           <select id="exercise"></select>
@@ -62,7 +73,7 @@
     </section>
 
     <footer>
-      Independent companion concept for Hevy Labs. Not affiliated with or endorsed by Hevy. This public demo uses fictional data only and stores no account, token, or secret. <a href="privacy.html">Privacy policy</a>
+      Independent companion concept for Hevy Labs. Not affiliated with or endorsed by Hevy. Demo mode uses fictional data. Connected mode reads only the signed-in user's workouts and stores encrypted OAuth tokens server-side. <a href="privacy.html">Privacy policy</a>
     </footer>
   </main>
   <script type="module" src="app.js"></script>

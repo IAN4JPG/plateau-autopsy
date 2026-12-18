@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { analyzeExercise, simulateNextSet } from "../engine.js";
+import { analyzeExercise, exerciseSessions, simulateNextSet } from "../engine.js";
 import { sampleWorkouts } from "../sample-data.js";
 
 test("detects fatigue plateau in demo bench press", () => {
@@ -14,6 +14,25 @@ test("empty data fails honestly", () => {
   const result = analyzeExercise([], "Bench Press");
   assert.equal(result.status, "insufficient");
   assert.equal(result.confidence, "Low");
+});
+
+test("groups by template id and excludes warmup sets", () => {
+  const workouts = [{
+    start_time: "2026-12-01T10:00:00Z",
+    exercises: [{
+      exercise_template_id: "bench-template",
+      title: "Bench Press (Barbell)",
+      sets: [
+        { index: 0, type: "warmup", weight_kg: 40, reps: 12 },
+        { index: 1, type: "normal", weight_kg: 80, reps: 5 },
+        { index: 2, type: "normal", weight_kg: 80, reps: 4 },
+      ],
+    }],
+  }];
+  const [session] = exerciseSessions(workouts, "bench-template");
+  assert.equal(session.topWeight, 80);
+  assert.equal(session.falloff, 20);
+  assert.equal(session.sets.length, 2);
 });
 
 test("simulates next set", () => {
